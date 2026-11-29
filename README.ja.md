@@ -69,6 +69,7 @@ contribution 1 件を 1 杯と数えて、直近 7 日の量をマグに注ぎ�
          contents: write
          pages: write
          id-token: write
+         actions: read # Pages の artifact が一覧に現れるまで待つのに使う
        environment:
          name: github-pages
          url: ${{ steps.meter.outputs.page_url }}

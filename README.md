@@ -71,6 +71,7 @@ One contribution is one cup, and the mug fills up with your last 7 days.
          contents: write
          pages: write
          id-token: write
+         actions: read # used to wait for the Pages artifact to become visible
        environment:
          name: github-pages
          url: ${{ steps.meter.outputs.page_url }}

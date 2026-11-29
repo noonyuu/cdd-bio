@@ -114,6 +114,39 @@ runs:
       with:
         path: ${{ runner.temp }}/caffeine-meter-site
 
+    # deploy-pages は起動直後に run の artifact 一覧を引くが、アップロード直後はインデックスへの
+    # 反映が間に合わず「artifact がない」と誤判定して落ちることがある（actions/deploy-pages#451）。
+    # REST API の一覧に現れるまで待ってからデプロイする。ただしこの一覧は deploy-pages が見る
+    # 内部インデックスの代理指標にすぎないので、見つかってからも猶予を置く。
+    # API を引けないとき（権限不足など）は失敗させず、警告を出して従来どおりデプロイを試みる
+    - name: Wait for Pages artifact
+      if: inputs.format == 'webp'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.gh_token }}
+      run: |
+        url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages&per_page=100"
+        found=""
+        for i in $(seq 1 30); do
+          response=$(curl -fsSL --max-time 15 \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "$url" 2>/dev/null) || response=""
+          count=$(printf '%s' "$response" | sed -n 's/.*"total_count": *\([0-9][0-9]*\).*/\1/p')
+          if [ "${count:-0}" -ge 1 ]; then
+            echo "github-pages artifact を確認しました（${i} 回目）"
+            found=1
+            break
+          fi
+          echo "artifact の一覧反映を待っています（${i}/30）"
+          sleep 5
+        done
+        if [ -z "$found" ]; then
+          echo "::warning::github-pages artifact を一覧 API で確認できませんでした。private リポジトリでは job に actions: read 権限が必要です。このままデプロイを試みます"
+        fi
+        sleep 5
+
     - name: Deploy to Pages
       id: pages
       if: inputs.format == 'webp'
